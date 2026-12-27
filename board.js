@@ -96,12 +96,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function dealShow(players, s) {
   const table = document.querySelector('.table');
   if (!table || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (table.querySelector('.deal')) return;
+  if (document.querySelector('.deal')) return;
   const tr = table.getBoundingClientRect(), W = tr.width, H = tr.height;
   if (W < 60 || H < 60) return;
   const wrap = document.createElement('div');
   wrap.className = 'deal';
-  table.append(wrap);
+  wrap.style.cssText = `position:fixed;left:${tr.left}px;top:${tr.top}px;width:${W}px;height:${H}px;overflow:hidden;pointer-events:none;z-index:8`;
+  document.body.append(wrap); // outside #app so re-renders do not remove it
   const br = table.querySelector('.board')?.getBoundingClientRect();
   const cx = br ? br.left - tr.left + br.width / 2 : W / 2;
   const cy = br ? br.top - tr.top + br.height / 2 : H / 2;

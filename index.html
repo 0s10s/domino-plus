@@ -15,6 +15,7 @@
   <h1>دومينو الزوجي</h1>
   <div class="tools">
     <span id="net" class="pill" aria-live="polite">…</span>
+    <button id="radio" class="icon" aria-label="الراديو" title="الراديو" hidden>📻</button>
     <button id="sound" class="icon" aria-label="الصوت" title="الصوت">🔊</button>
     <button id="help" class="icon" aria-label="طريقة اللعب" title="طريقة اللعب">؟</button>
   </div>
@@ -25,19 +26,27 @@
 </div>
 <p id="msg" role="status">جاري الاتصال…</p>
 <main id="app"></main>
+<footer>© جميع الحقوق محفوظة · <span class="cr">مقتدى علي</span></footer>
 <dialog id="rules">
   <h2>طريقة اللعب</h2>
   <ul>
-    <li><b>زوجي:</b> 4 لاعبين. المقعد 1 و3 فريق، والمقعد 2 و4 فريق. كل لاعب ياخذ 7 قطع.</li>
+    <li><b>زوجي:</b> 4 لاعبين. المقعد 1 و3 فريق، والمقعد 2 و4 فريق. كل لاعب ياخذ 7 قطع (2 ثم 2 ثم 3).</li>
     <li>أول قطعة يجب أن تكون 6-6. بعدها نزّل قطعة تطابق أحد الطرفين.</li>
     <li>إذا اللاعب الذي عليه الدور ما عنده قطعة تطابق، يصير «قاعد». اللاعب الذي قبله يعبّره قطعة من عنده.</li>
     <li>اللي تخلص قطعه يفوز بالجولة، ويفريق الفائز ياخذ مجموع نقط الخصم.</li>
     <li>إذا انسدس اللعب (التقفيل)، الفريق صاحب أقل نقط يفوز، ونقط الخصم تحسب له.</li>
     <li>أول فريق يوصل 151 نقطة يفوز باللعبة.</li>
     <li><b>فردي:</b> 2 أو 3 لاعبين مع صاي للسحب. إذا ما عندك لعبة اسحب قطعة.</li>
+    <li><b>الراديو:</b> اللاعب 1 (الأدمن) يشغّل أغاني عراقية أو أي رابط صوتي، والكل يسمعه.</li>
   </ul>
   <form method="dialog"><button>تمام</button></form>
 </dialog>
+<dialog id="radioBox">
+  <h2>📻 الراديو</h2>
+  <div id="radioBody"></div>
+  <form method="dialog"><button>إغلاق</button></form>
+</dialog>
+<audio id="radioAudio" preload="none"></audio>
 <script type="module" src="app.js"></script>
 </body>
 </html>

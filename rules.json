@@ -12,6 +12,10 @@
             ".validate": "newData.hasChildren(['name','joinedAt','token']) && newData.child('name').isString() && newData.child('name').val().length <= 20"
           }
         },
+        "radio": {
+          ".write": "$roomId.matches(/^[a-z0-9]{10}$/) && newData.exists() && root.child('rooms/'+$roomId+'/seats/1').exists() && newData.child('token').val() === root.child('rooms/'+$roomId+'/seats/1/token').val()",
+          ".validate": "newData.hasChildren(['url','playing','at','title','token']) && newData.child('url').isString() && newData.child('url').val().length <= 500 && newData.child('playing').isBoolean() && newData.child('title').isString() && newData.child('title').val().length <= 80 && newData.child('at').isNumber()"
+        },
         "game": {
           ".write": "$roomId.matches(/^[a-z0-9]{10}$/) && newData.exists() && root.child('rooms/'+$roomId+'/seats/1').exists() && root.child('rooms/'+$roomId+'/seats/2').exists()",
           ".validate": "newData.hasChildren(['v','status','round','scores','turn']) && newData.child('v').val() === (data.exists() ? data.child('v').val() + 1 : 1) && (newData.child('status').val() === 'playing' || newData.child('status').val() === 'finished') && newData.child('turn').val().matches(/^[1-4]$/)"

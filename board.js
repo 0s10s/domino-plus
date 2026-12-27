@@ -91,4 +91,74 @@ function animateNew(g) {
   seenKeys = now;
 }
 
-export { tile, btn, boardHTML, fit, animateNew, setPending, resetAnim };
+// ===== dealing: tiles are tossed on the table, shake, then go 2 + 2 + 3 to each player =====
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function dealShow(players, s) {
+  const table = document.querySelector('.table');
+  if (!table || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (table.querySelector('.deal')) return;
+  const tr = table.getBoundingClientRect(), W = tr.width, H = tr.height;
+  if (W < 60 || H < 60) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'deal';
+  table.append(wrap);
+  const br = table.querySelector('.board')?.getBoundingClientRect();
+  const cx = br ? br.left - tr.left + br.width / 2 : W / 2;
+  const cy = br ? br.top - tr.top + br.height / 2 : H / 2;
+  const bw = br ? br.width : W, bh = br ? br.height : H;
+  const total = players.length * 7;
+  const rnd = n => (Math.random() - .5) * n;
+  const tiles = [];
+  // 1) toss from the middle pile and scatter on the table
+  for (let i = 0; i < total; i++) {
+    const el = document.createElement('i');
+    el.className = 'deal-tile';
+    wrap.append(el);
+    const sx = cx + rnd(bw * .55), sy = cy + rnd(bh * .45), rot = rnd(110);
+    el.animate([
+      { transform: `translate(${cx + rnd(30)}px, ${cy - 26 + rnd(16)}px) rotate(0deg) scale(.6)`, opacity: 0 },
+      { transform: `translate(${sx}px, ${sy}px) rotate(${rot}deg) scale(1)`, opacity: 1 }
+    ], { duration: 360, delay: i * 14, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'both' });
+    tiles.push({ el, sx, sy, rot });
+  }
+  await sleep(360 + total * 14 + 50);
+  // 2) shake randomly
+  const shakes = tiles.map(({ el, sx, sy, rot }) => {
+    const f = [];
+    for (let k = 1; k <= 3; k++) {
+      const last = k === 3;
+      f.push({ transform: `translate(${last ? sx : sx + rnd(16)}px, ${last ? sy : sy + rnd(16)}px) rotate(${last ? rot : rot + rnd(36)}deg)` });
+    }
+    return el.animate(f, { duration: 400, easing: 'ease-in-out', fill: 'both' });
+  });
+  await Promise.all(shakes.map(a => a.finished));
+  await sleep(50);
+  // 3) deal to players in rounds: 2, then 2, then 3 (7 each)
+  const target = {};
+  players.forEach(n => {
+    const r = table.querySelector(`[data-seat="${n}"]`)?.getBoundingClientRect();
+    target[n] = r
+      ? { x: r.left - tr.left + r.width / 2, y: r.top - tr.top + r.height / 2 }
+      : { x: cx, y: n === s ? H - 18 : 18 };
+  });
+  let ti = 0;
+  for (const count of [2, 2, 3]) {
+    for (let k = 0; k < count; k++) {
+      for (const n of players) {
+        const t = tiles[ti];
+        if (!t) break;
+        const tg = target[n];
+        t.el.animate([
+          { transform: `translate(${t.sx}px, ${t.sy}px) rotate(${t.rot}deg) scale(1)`, opacity: 1 },
+          { transform: `translate(${(t.sx + tg.x) / 2}px, ${Math.min(t.sy, tg.y) - 26}px) rotate(${t.rot * .5}deg) scale(.85)`, opacity: 1, offset: .5 },
+          { transform: `translate(${tg.x}px, ${tg.y}px) rotate(0deg) scale(.45)`, opacity: 0 }
+        ], { duration: 250, delay: ti * 46, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+        ti++;
+      }
+    }
+  }
+  await sleep(ti * 46 + 320);
+  wrap.remove();
+}
+
+export { tile, btn, boardHTML, fit, animateNew, setPending, resetAnim, dealShow };

@@ -2,7 +2,9 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getDatabase, ref, onValue, runTransaction, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 import { keyOf, SEATS, hand, pips, sides, canPlay, deal, dealSolo, apply } from './logic.js';
-import { tile, btn, boardHTML, fit, animateNew, setPending, resetAnim } from './board.js';
+import { tile, btn, boardHTML, fit, animateNew, setPending, resetAnim, dealShow } from './board.js';
+import { sfx, initSound, buzz } from './audio.js';
+import { setupRadio } from './radio.js';
 
 // ===== UI =====
 const db = getDatabase(initializeApp({ databaseURL: "https://domino-78948-default-rtdb.firebaseio.com" }));
@@ -22,50 +24,10 @@ const mySeat = () => me && room.seats?.[me.seat]?.token === me.token ? me.seat :
 const name = s => esc(room.seats?.[s]?.name || 'المقعد ' + s);
 
 // ===== sound, vibration, small helpers =====
-const ls = {
-  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
-};
-let soundOn = ls.get('domino_sound', '1') !== '0';
-let ac = null;
-function beep(freq, dur = 0.08, type = 'sine', vol = 0.06, delay = 0) {
-  if (!soundOn) return;
-  try {
-    ac ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === 'suspended') ac.resume();
-    const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + delay;
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    v.gain.setValueAtTime(0, t);
-    v.gain.linearRampToValueAtTime(vol, t + 0.01);
-    v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(v).connect(ac.destination);
-    o.start(t);
-    o.stop(t + dur + 0.02);
-  } catch {}
-}
-const sfx = {
-  place() { beep(520, .09, 'triangle', .09); beep(260, .12, 'sine', .06, .02); },
-  pick() { beep(700, .05, 'sine', .05); },
-  turn() { beep(880, .12, 'sine', .09); beep(1175, .16, 'sine', .09, .13); },
-  win() { [523, 659, 784, 1047].forEach((f, i) => beep(f, .2, 'triangle', .09, i * .12)); },
-  err() { beep(160, .18, 'sawtooth', .05); },
-};
-const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
-
-const soundBtn = $('sound');
-const syncSoundBtn = () => {
-  soundBtn.textContent = soundOn ? '🔊' : '🔇';
-  soundBtn.setAttribute('aria-pressed', String(soundOn));
-};
-syncSoundBtn();
-soundBtn.onclick = () => {
-  soundOn = !soundOn;
-  ls.set('domino_sound', soundOn ? '1' : '0');
-  syncSoundBtn();
-  if (soundOn) sfx.pick();
-};
+initSound();
 $('help').onclick = () => $('rules').showModal();
+let radioUI;
+const radioUpdate = () => radioUI?.update();
 
 const netEl = $('net');
 onValue(ref(db, '.info/connected'), s => {
@@ -131,7 +93,7 @@ const move = act => { const s = mySeat(); commit(g => {
   return out;
 }); };
 
-let toasted = 0, dragged = null, noClick = 0;
+let toasted = 0, dragged = null, noClick = 0, lastDeal = '';
 
 let prev = null;
 
@@ -139,6 +101,8 @@ function render() {
   const seats = room.seats || {}, g = room.game, s = mySeat();
   let h = '';
   $('copy').hidden = $('share').hidden = !seats['1'];
+  document.body.classList.remove('live');
+  radioUpdate();
   if (!loaded) return;
   if (!seats['1']) {
     prev = null;
@@ -180,7 +144,10 @@ function render() {
     <div class="meta">الهدف 151 · الجولة ${g.round}</div>`;
 
   const activeSeat = g.phase === 'over' ? null : g.phase === 'help' ? g.giver : g.turn;
-  const around = (n, pos) => `<div class="seat ${pos} ${activeSeat === n ? 'turn' : ''}" data-seat="${n}"><span class="pname">${name(n)}</span><span class="pcount">${hand(g, n).length} قطعة</span>${pos === 'me' ? '' : `<div class="backs">${'<i class="back-tile"></i>'.repeat(hand(g, n).length)}</div>`}</div>`;
+  const around = (n, pos) => {
+    const sit = g.phase === 'help' && g.turn === n; // this player is "قاعد"
+    return `<div class="seat ${pos} ${activeSeat === n ? 'turn' : ''}" data-seat="${n}"><span class="pname">${name(n)}</span><span class="pcount">${hand(g, n).length} قطعة</span>${sit ? `<span class="sit">${n === s ? 'اكعد مطي' : 'كعد المطي'}</span>` : ''}${pos === 'me' ? '' : `<div class="backs">${'<i class="back-tile"></i>'.repeat(hand(g, n).length)}</div>`}</div>`;
+  };
   const boardAt = h.length;
   const others = players.map((_, i) => players[(players.indexOf(s) + i) % players.length]).slice(1);
   const places = !solo ? ['right', 'top', 'left'] : others.length === 1 ? ['top'] : ['right', 'left'];
@@ -221,12 +188,21 @@ function render() {
       h += '</div>';
     }
   }
+  if (g.phase !== 'over') document.body.classList.add('live');
   $('app').innerHTML = h;
   fit();
   animateNew(g);
 
-  // sounds and vibration when the game state changes
+  // deal animation: 2 + 2 + 3 tiles per player, only when the board is still empty
   const boardLen = (g.board || []).length;
+  const dealKey = g.phase === 'play' && !boardLen ? `${g.round}|${g.v}|${g.openers.join()}` : '';
+  if (dealKey && dealKey !== lastDeal) {
+    lastDeal = dealKey;
+    sfx.deal();
+    dealShow(players, s);
+  } else if (!dealKey) lastDeal = '';
+
+  // sounds and vibration when the game state changes
   const turnKey = `${g.round}|${g.status}|${g.phase}|${activeSeat || ''}`;
   if (prev) {
     if (g.phase === 'over' && !prev.over) sfx.win();
@@ -353,6 +329,7 @@ $('share').onclick = async () => {
     else { await navigator.clipboard.writeText(link); say('نُسخ الرابط'); }
   } catch {}
 };
+radioUI = setupRadio({ db, get: () => ({ room, roomId, s: mySeat() }), say });
 if (!roomId) { say(''); render(); }
 else onValue(ref(db, `rooms/${roomId}`), snap => {
   if (room.game?.v !== snap.val()?.game?.v) sel = null;

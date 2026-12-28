@@ -59,7 +59,7 @@ function fit() {
   const plane = board?.querySelector('.plane');
   if (!plane) return;
   const items = [...plane.children].map(el => ({ el, x: +el.dataset.x, y: +el.dataset.y, w: +el.dataset.w, h: +el.dataset.h }));
-  const u = Math.min(32, plane.clientWidth / (HALF * 2 * SCALE * 1.03),
+  const u = Math.min(32, plane.clientWidth / (HALF * 2 * SCALE * 1.08),
     ...items.map(o => (plane.clientHeight * .70 / 2 - 4) / (Math.abs(o.y) + o.h / 2)));
   board.style.setProperty('--u', u + 'px');
   items.forEach(o => {

@@ -44,23 +44,27 @@ function layout(g) {
   arm(b.slice(0, start).reverse(), 'left', -1, -1);
   return { out, slots };
 }
+// The board is a 3D table: .board is the wooden frame, .plane is the tilted felt.
+const SCALE = 1.3; // must match the scale() in .plane (style.css)
 function boardHTML(g) {
   const { out, slots } = layout(g);
-  return '<div class="board">' + out.map(o =>
+  return '<div class="board"><div class="plane">' + out.map(o =>
     `<span class="played" data-k="${keyOf(o.t.left, o.t.right)}" data-by="${o.t.bySeat}" data-x="${o.x}" data-y="${o.y}" data-w="${o.v ? 1 : 2}" data-h="${o.v ? 2 : 1}">${tile(o.p, o.q, o.v)}</span>`).join('') +
-    slots.map(o => `<span class="slot" data-slot="${o.side}" data-x="${o.x}" data-y="${o.y}" data-w="1" data-h="1">${o.n}</span>`).join('') + '</div>';
+    slots.map(o => `<span class="slot" data-slot="${o.side}" data-x="${o.x}" data-y="${o.y}" data-w="1" data-h="1">${o.n}</span>`).join('') + '</div></div>';
 }
 // Sizes the tiles. They only shrink if the chain would leave the table.
+// The felt is enlarged and tilted in 3D, so the usable area is smaller than its box.
 function fit() {
   const board = document.querySelector('.board');
-  if (!board) return;
-  const items = [...board.children].map(el => ({ el, x: +el.dataset.x, y: +el.dataset.y, w: +el.dataset.w, h: +el.dataset.h }));
-  const u = Math.min(34, board.clientWidth / (HALF * 2),
-    ...items.map(o => (board.clientHeight / 2 - 4) / (Math.abs(o.y) + o.h / 2)));
+  const plane = board?.querySelector('.plane');
+  if (!plane) return;
+  const items = [...plane.children].map(el => ({ el, x: +el.dataset.x, y: +el.dataset.y, w: +el.dataset.w, h: +el.dataset.h }));
+  const u = Math.min(32, plane.clientWidth / (HALF * 2 * SCALE),
+    ...items.map(o => (plane.clientHeight * .77 / 2 - 4) / (Math.abs(o.y) + o.h / 2)));
   board.style.setProperty('--u', u + 'px');
   items.forEach(o => {
-    o.el.style.left = board.clientWidth / 2 + (o.x - o.w / 2) * u + 'px';
-    o.el.style.top = board.clientHeight / 2 + (o.y - o.h / 2) * u + 'px';
+    o.el.style.left = plane.clientWidth / 2 + (o.x - o.w / 2) * u + 'px';
+    o.el.style.top = plane.clientHeight / 2 + (o.y - o.h / 2) * u + 'px';
   });
 }
 function animateNew(g) {
@@ -74,7 +78,11 @@ function animateNew(g) {
       if (!src) return;
       const to = el.getBoundingClientRect();
       const spin = !mine || mine.thrown ? 720 : 0;
-      el.animate([{ transform: `translate(${src.left - to.left}px, ${src.top - to.top}px) rotate(${spin}deg) scale(1.4)` }, { transform: 'none' }],
+      // the tile lives on the tilted plane, so convert the screen offset to plane space
+      let inv = null;
+      try { inv = new DOMMatrix(getComputedStyle(el.closest('.plane')).transform).inverse(); } catch {}
+      const p = inv ? inv.transformPoint(new DOMPoint(src.left - to.left, src.top - to.top)) : { x: src.left - to.left, y: src.top - to.top };
+      el.animate([{ transform: `translate(${p.x}px, ${p.y}px) rotate(${spin}deg) scale(1.4)` }, { transform: 'none' }],
         { duration: spin ? 900 : 400, easing: 'cubic-bezier(.2,.8,.3,1)' });
       if (mine) pending = null;
     });
@@ -96,7 +104,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function dealShow(players, s) {
   const table = document.querySelector('.table');
   if (!table || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (document.querySelector('.deal')) return;
+  if (table.querySelector('.deal')) return;
   const tr = table.getBoundingClientRect(), W = tr.width, H = tr.height;
   if (W < 60 || H < 60) return;
   const wrap = document.createElement('div');

@@ -16,6 +16,7 @@
   <div class="tools">
     <span id="net" class="pill" aria-live="polite">…</span>
     <button id="radio" class="icon" aria-label="الراديو" title="الراديو" hidden>📻</button>
+    <button id="opts" class="icon" aria-label="إعدادات الروم" title="إعدادات الروم" hidden>⚙</button>
     <button id="sound" class="icon" aria-label="الصوت" title="الصوت">🔊</button>
     <button id="help" class="icon" aria-label="طريقة اللعب" title="طريقة اللعب">؟</button>
   </div>
@@ -38,12 +39,18 @@
     <li>أول فريق يوصل 151 نقطة يفوز باللعبة.</li>
     <li><b>فردي:</b> 2 أو 3 لاعبين مع صاي للسحب. إذا ما عندك لعبة اسحب قطعة.</li>
     <li><b>الراديو:</b> اللاعب 1 (الأدمن) يشغّل أغاني عراقية أو أي رابط صوتي، والكل يسمعه.</li>
+    <li><b>⚙ الإعدادات:</b> الأدمن يقدر يشغّل أو يخفي رسالة «قعد المطي» لكل الروم.</li>
   </ul>
   <form method="dialog"><button>تمام</button></form>
 </dialog>
 <dialog id="radioBox">
   <h2>📻 الراديو</h2>
   <div id="radioBody"></div>
+  <form method="dialog"><button>إغلاق</button></form>
+</dialog>
+<dialog id="optsBox">
+  <h2>⚙ إعدادات الروم</h2>
+  <div id="optsBody"></div>
   <form method="dialog"><button>إغلاق</button></form>
 </dialog>
 <audio id="radioAudio" preload="none"></audio>

@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, runTransaction, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, onValue, runTransaction, remove, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 import { keyOf, SEATS, hand, pips, sides, canPlay, deal, dealSolo, apply } from './logic.js';
 import { tile, btn, boardHTML, fit, animateNew, setPending, resetAnim, dealShow } from './board.js';
@@ -28,6 +28,25 @@ initSound();
 $('help').onclick = () => $('rules').showModal();
 let radioUI;
 const radioUpdate = () => radioUI?.update();
+
+// ===== room settings (admin only) =====
+const optsBox = $('optsBox');
+function optsUpdate() {
+  $('opts').hidden = !room.seats?.['1'] || !mySeat();
+  if (!optsBox.open) return;
+  const s = mySeat(), on = room.settings?.sitMsg !== false, admin = s === '1';
+  let h = `<p class="meta">رسالة «قعد المطي»: اللاعب القاعد تطلع له «اكعد مطي» والباقين تطلع لهم «كعد المطي».</p><div class="row"><span class="pill ${on ? 'on' : 'off'}">${on ? 'مفعّلة' : 'مخفيّة'}</span>`;
+  if (admin) h += `<button data-o="${on ? 'off' : 'on'}">${on ? 'إيقاف الرسالة' : 'تشغيل الرسالة'}</button>`;
+  h += '</div>' + (admin ? '<p class="meta">الإعداد ينطبق على كل اللاعبين بالروم.</p>' : '<p class="meta">الأدمن (اللاعب 1) يتحكم بالإعداد.</p>');
+  $('optsBody').innerHTML = h;
+}
+$('opts').onclick = () => { optsUpdate(); optsBox.showModal(); };
+optsBox.addEventListener('click', e => {
+  const b = e.target.closest('button[data-o]');
+  if (!b || mySeat() !== '1' || !room.seats?.['1']) return;
+  set(ref(db, `rooms/${roomId}/settings`), { sitMsg: b.dataset.o === 'on', token: room.seats['1'].token })
+    .catch(() => say('تعذر حفظ الإعداد. حدّث قواعد Firebase من ملف rules.json'));
+});
 
 const netEl = $('net');
 onValue(ref(db, '.info/connected'), s => {
@@ -99,10 +118,12 @@ let prev = null;
 
 function render() {
   const seats = room.seats || {}, g = room.game, s = mySeat();
+  const sitOn = room.settings?.sitMsg !== false;
   let h = '';
   $('copy').hidden = $('share').hidden = !seats['1'];
   document.body.classList.remove('live');
   radioUpdate();
+  optsUpdate();
   if (!loaded) return;
   if (!seats['1']) {
     prev = null;
@@ -145,7 +166,7 @@ function render() {
 
   const activeSeat = g.phase === 'over' ? null : g.phase === 'help' ? g.giver : g.turn;
   const around = (n, pos) => {
-    const sit = g.phase === 'help' && g.turn === n; // this player is "قاعد"
+    const sit = sitOn && g.phase === 'help' && g.turn === n; // this player is "قاعد"
     return `<div class="seat ${pos} ${activeSeat === n ? 'turn' : ''}" data-seat="${n}"><span class="pname">${name(n)}</span><span class="pcount">${hand(g, n).length} قطعة</span>${sit ? `<span class="sit">${n === s ? 'اكعد مطي' : 'كعد المطي'}</span>` : ''}${pos === 'me' ? '' : `<div class="backs">${'<i class="back-tile"></i>'.repeat(hand(g, n).length)}</div>`}</div>`;
   };
   const boardAt = h.length;
@@ -190,6 +211,8 @@ function render() {
   }
   if (g.phase !== 'over') document.body.classList.add('live');
   $('app').innerHTML = h;
+  const bEl = document.querySelector('.board');
+  if (bEl) bEl.classList.toggle('myturn', !!(myTurn || helping));
   fit();
   animateNew(g);
 
@@ -214,7 +237,7 @@ function render() {
   const blocked = g.turn === s && g.phase === 'help';
   const stuckStock = solo && g.phase === 'play' && g.turn === s && boardLen > 0 && !canPlay(g, s) && (g.stock || []).length > 0;
   const mark = g.round + ':' + boardLen;
-  if ((blocked || stuckStock) && toasted !== mark) {
+  if (((blocked && sitOn) || stuckStock) && toasted !== mark) {
     toasted = mark;
     toast(stuckStock ? 'ما عندك لعبة، اسحب صاي' : 'اكعد مطي');
   }

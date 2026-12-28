@@ -45,7 +45,7 @@ function layout(g) {
   return { out, slots };
 }
 // The board is a 3D table: .board is the wooden frame, .plane is the tilted felt.
-const SCALE = 1.3; // must match the scale() in .plane (style.css)
+const SCALE = 1.42; // must match the scale() in .plane (style.css)
 function boardHTML(g) {
   const { out, slots } = layout(g);
   return '<div class="board"><div class="plane">' + out.map(o =>
@@ -59,8 +59,8 @@ function fit() {
   const plane = board?.querySelector('.plane');
   if (!plane) return;
   const items = [...plane.children].map(el => ({ el, x: +el.dataset.x, y: +el.dataset.y, w: +el.dataset.w, h: +el.dataset.h }));
-  const u = Math.min(32, plane.clientWidth / (HALF * 2 * SCALE),
-    ...items.map(o => (plane.clientHeight * .77 / 2 - 4) / (Math.abs(o.y) + o.h / 2)));
+  const u = Math.min(32, plane.clientWidth / (HALF * 2 * SCALE * 1.03),
+    ...items.map(o => (plane.clientHeight * .70 / 2 - 4) / (Math.abs(o.y) + o.h / 2)));
   board.style.setProperty('--u', u + 'px');
   items.forEach(o => {
     o.el.style.left = plane.clientWidth / 2 + (o.x - o.w / 2) * u + 'px';

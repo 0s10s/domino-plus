@@ -40,7 +40,7 @@ function optsUpdate() {
   h += '</div>' + (admin ? '<p class="meta">الإعداد ينطبق على كل اللاعبين بالروم.</p>' : '<p class="meta">الأدمن (اللاعب 1) يتحكم بالإعداد.</p>');
   $('optsBody').innerHTML = h;
 }
-$('opts').onclick = () => { optsUpdate(); optsBox.showModal(); };
+$('opts').onclick = () => { optsBox.showModal(); optsUpdate(); };
 optsBox.addEventListener('click', e => {
   const b = e.target.closest('button[data-o]');
   if (!b || mySeat() !== '1' || !room.seats?.['1']) return;
